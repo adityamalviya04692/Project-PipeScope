@@ -639,3 +639,29 @@ button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px soli
   .github-button { font-size: 10px; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+/* Landing hero: StageReplay (src/components/StageReplay.tsx) */
+.stage-replay { color: var(--text); width: min(860px, 100%); margin: 34px auto 6px; padding: 18px 20px 14px; border-radius: 20px; background: color-mix(in srgb, var(--surface) 82%, transparent); border: 1px solid var(--border); box-shadow: var(--shadow); text-align: left; transition: opacity 500ms ease; }
+.stage-replay.fading { opacity: 0.35; }
+.sr-head { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 12px; font: 600 12px var(--mono); color: var(--text-muted); }
+.sr-clock { color: var(--text); font-variant-numeric: tabular-nums; }
+.tuned .sr-clock { color: var(--good); }
+.sr-lanes { position: relative; display: flex; flex-direction: column; gap: 5px; }
+.sr-lane { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 10px; }
+.sr-label { font: 10.5px var(--mono); color: var(--text-muted); }
+.sr-track { height: 12px; border-radius: 6px; background: var(--surface-2); overflow: hidden; }
+.sr-track i { display: block; height: 100%; border-radius: 6px; background: var(--c6); transform-origin: left; }
+.straggler .sr-track i { background: var(--critical); }
+.straggler .sr-label { color: var(--critical); font-weight: 700; }
+.tuned .sr-track i { background: var(--good); }
+.sr-finding { position: absolute; right: 8px; top: 18px; width: min(320px, 70%); display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 14px; background: var(--surface); border: 1px solid color-mix(in srgb, var(--critical) 45%, var(--border)); box-shadow: 0 12px 30px rgba(36, 27, 41, 0.14); font-size: 13px; line-height: 1.45; transform-origin: top right; animation: sr-pin 260ms var(--ease-out) both; }
+.sr-finding b { color: var(--critical); font-size: 13.5px; }
+.sr-finding em { font-style: normal; color: var(--accent); font-weight: 600; }
+.sr-finding.ok { border-color: color-mix(in srgb, var(--good) 45%, var(--border)); }
+.sr-finding.ok b { color: var(--good); }
+@keyframes sr-pin { from { opacity: 0; transform: scale(0.96) translateY(-4px); } }
+.sr-note { display: block; margin-top: 10px; font-size: 11.5px; color: var(--text-muted); }
+@media (max-width: 640px) { .sr-finding { position: static; width: auto; margin-top: 8px; } .sr-head { flex-direction: column; } }
+@media (prefers-reduced-motion: reduce) { .stage-replay, .stage-replay * { animation: none !important; transition: none !important; } }
+.btn { transition: transform 140ms var(--ease-out), background 160ms ease, border-color 160ms ease, color 160ms ease; }
+.btn:active:not(:disabled) { transform: scale(0.97); }

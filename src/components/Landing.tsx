@@ -1,4 +1,5 @@
 import { useRef, useState, type DragEvent, type ReactNode } from 'react';
+import StageReplay from './StageReplay';
 
 function Drop({ title, icon, accept, items, button, onFiles, directory }: { title: string; icon: ReactNode; accept: string; items: string[]; button: string; onFiles: (f: File[]) => void; directory?: boolean }) {
   const [over, setOver] = useState(false);
@@ -81,6 +82,7 @@ export default function Landing({ onFiles, onDemo, busy, status }: { onFiles: (f
         </button>
         <a className="hero-secondary" href="#diagnostic-preview">View the workflow ↓</a>
       </div>
+      <StageReplay />
       <span className="hero-caption">A nightly orders ETL: two Spark runs, before and after tuning, plus the SQL that built them.</span>
       </section>
       <div className="technology-strip"><span>Built for your data stack. Executed in your browser.</span><div>{['Apache Spark', 'dbt manifests', 'sqlglot', 'SQL lineage', 'Web Workers', 'Pyodide WASM'].map((item) => <span key={item}>{item}</span>)}</div></div>
