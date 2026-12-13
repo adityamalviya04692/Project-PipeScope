@@ -28,7 +28,7 @@ export default function PipelineMap({ lineage, runs }: { lineage: LineageResult;
       <div className="view-head">
         <div>
           <div className="view-eyebrows"><span>Lineage-correlated profiler</span><b>● Runtime overlay active</b></div>
-          <h2>Pipeline Map: connect <em>execution cost directly</em> to data dependencies.</h2>
+          <h2>Pipeline Map</h2>
           <p className="meta">Spark runtime from {a.run.fileName} laid over the lineage of {lineage.stats.tables} tables. Click a table to see its build time and findings.</p>
         </div>
         {runs.length > 1 && (

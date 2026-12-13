@@ -1,125 +1,261 @@
-import { useRef, useState, type DragEvent, type ReactNode } from 'react';
+import { useMotion } from '../motion';
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import type { Mode } from '../App';
+import { Cable, Connection, Opening, type Destination } from './Opening';
 import StageReplay from './StageReplay';
 
-function Drop({ title, icon, accept, items, button, onFiles, directory }: { title: string; icon: ReactNode; accept: string; items: string[]; button: string; onFiles: (f: File[]) => void; directory?: boolean }) {
-  const [over, setOver] = useState(false);
+type InputProps = { onFiles: (files: File[]) => void; busy: boolean };
+export function FileButton({ kind, onFiles, busy }: InputProps & { kind: Mode }) {
   const input = useRef<HTMLInputElement>(null);
-  const onDrop = (e: DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setOver(false);
-    onFiles([...e.dataTransfer.files]);
-  };
   return (
-    <div
-      className={`drop${over ? ' over' : ''}`}
-      onDragOver={(e) => {
-        e.preventDefault();
-        setOver(true);
-      }}
-      onDragLeave={() => setOver(false)}
-      onDrop={onDrop}
-    >
-      <h3>
-        {icon}
-        {title}
-      </h3>
-      <ul>
-        {items.map((i) => (
-          <li key={i}>{i}</li>
-        ))}
-      </ul>
-      <div className="upload-well" style={{ marginTop: 'auto' }}>
-        <span className="upload-icon" aria-hidden="true">↥</span>
-        <button className="btn ghost" onClick={() => input.current?.click()}>
-          {button}
-        </button>
-        <span className="muted small">or drop files here</span>
-      </div>
+    <>
+      <button className="btn" disabled={busy} onClick={() => input.current?.click()}>
+        {kind === 'spark' ? 'Choose event logs' : kind === 'lineage' ? 'Choose SQL files or manifest' : 'Choose files'}
+      </button>
       <input
-        ref={input}
-        type="file"
         hidden
+        type="file"
         multiple
-        accept={accept}
-        {...(directory ? { webkitdirectory: '' } : {})}
+        ref={input}
+        accept={kind === 'lineage' ? '.sql,.json' : undefined}
         onChange={(e) => {
           onFiles([...(e.target.files ?? [])]);
           e.target.value = '';
         }}
       />
-    </div>
+    </>
   );
 }
 
-const SparkIcon = (
-  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ color: 'var(--accent)' }}>
-    <path d="M13 2 4 14h7l-1 8 9-12h-7z" />
-  </svg>
-);
-const LineageIcon = (
-  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true" style={{ color: 'var(--accent)' }}>
-    <circle cx="5" cy="12" r="2.5" />
-    <circle cx="19" cy="5" r="2.5" />
-    <circle cx="19" cy="19" r="2.5" />
-    <path d="M7.5 11 16.5 6M7.5 13l9 5" />
-  </svg>
-);
+const rows = [
+  ['Spark event logs', 'Spark', 'Find skew, spill and idle cores', 'logs', '#1c231a', '#aee76e'],
+  ['Compare two runs', 'Spark', 'Select two logs from the same job', 'compare', '#aee76e', '#606a30'],
+  ['SQL files', 'Lineage', 'Trace columns across queries', 'sql', '#a6c0da', '#ee3010'],
+  ['dbt manifest', 'Lineage', 'Explore compiled models, tests and docs', 'manifest', '#890143', '#ffc6ef'],
+  ['Pipeline map', 'Combined', 'Select logs and SQL files together', 'map', '#ffc6ef', '#890143'],
+  ['Nightly orders demo', 'Combined', 'Open two sample runs and their SQL', 'demo', '#ef3214', '#e9ecdb'],
+] as const;
+const filters = ['All', 'Spark', 'Lineage', 'Combined'];
+const pillars = [
+  ['Diagnose', 'Spark Doctor', 'spark', '#606e22', '#b9d1eb'],
+  ['Compare', 'Two Spark runs', 'files', '#ed3213', '#fff3dc'],
+  ['Trace', 'Lineage Explorer', 'lineage', '#694102', '#c6e86f'],
+  ['Connect', 'Pipeline Map', 'map', '#ffc6ef', '#546021'],
+] as const;
+const previews = [
+  ['overview', 'Spot the bottleneck', 'Spark Doctor', 'spark'],
+  ['graph', 'Follow a column', 'Lineage Explorer', 'lineage'],
+  ['map', 'See downstream impact', 'Pipeline Map', 'map'],
+  ['compare', 'Measure the change', 'Before vs after', 'spark'],
+] as const;
 
-export default function Landing({ onFiles, onDemo, busy, status }: { onFiles: (f: File[]) => void; onDemo: () => void; busy: boolean; status: ReactNode }) {
+function Directory({ onFiles, onDemo, busy }: InputProps & { onDemo: () => void }) {
+  const [filter, setFilter] = useState('All');
+  const [expanded, setExpanded] = useState(false);
+  const inputs = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLElement>(null);
   return (
-    <div className="landing">
-      <div className="atmosphere">
-      <section className="hero">
-        <span className="eyebrow">Spark diagnostics · SQL graph lineage</span>
-        <h1>See why your pipeline is <em>slow</em>, and <em>what it feeds.</em></h1>
-        <p>
-          Drop a <b>Spark event log</b> to find skew, spill and wasted cores, with a fix for each. Drop your <b>SQL or dbt project</b> to trace every column from source to dashboard. Put them together to see runtime cost on the lineage graph.
-        </p>
-      <div className="demo-cta">
-        <button className="btn" onClick={onDemo} disabled={busy}>
-          <span aria-hidden="true">▶</span> Explore the demo pipeline
+    <section
+      className="directory"
+      id="files"
+      tabIndex={-1}
+      ref={list}
+      onPointerMove={(e) => {
+        const el = list.current!;
+        el.style.setProperty('--px', Math.min(e.clientX + 18, innerWidth - 155) + 'px');
+        el.style.setProperty('--py', Math.min(e.clientY + 18, innerHeight - 60) + 'px');
+      }}
+    >
+      <h2>
+        Open your
+        <br />
+        pipeline files
+      </h2>
+      <p>Choose files below or drop them anywhere on the page.</p>
+      <div className="filter-bar">
+        <button aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          {filter === 'All' ? 'Input type' : filter} <span>{expanded ? '⌃' : '⌄'}</span>
         </button>
-        <a className="hero-secondary" href="#diagnostic-preview">View the workflow ↓</a>
+        {expanded && (
+          <div>
+            {filters.map((f) => (
+              <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)}>
+                {f} <sup>{rows.filter((r) => f === 'All' || r[1] === f).length}</sup>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
-      <StageReplay />
-      <span className="hero-caption">A nightly orders ETL: two Spark runs, before and after tuning, plus the SQL that built them.</span>
+      <input
+        ref={inputs}
+        hidden
+        type="file"
+        multiple
+        onChange={(e) => {
+          onFiles([...(e.target.files ?? [])]);
+          e.target.value = '';
+        }}
+      />
+      {rows
+        .filter((r) => filter === 'All' || r[1] === filter)
+        .map(([title, category, description, kind, color, cable]) => (
+          <button
+            className="file-row"
+            disabled={busy}
+            key={kind}
+            style={
+              { '--paper': color, '--ink': kind === 'logs' || kind === 'manifest' ? '#fff' : '#161810' } as CSSProperties
+            }
+            onClick={() => {
+              if (kind === 'demo') return onDemo();
+              const input = inputs.current!;
+              input.accept = kind === 'sql' ? '.sql' : kind === 'manifest' ? '.json' : '';
+              input.multiple = kind !== 'manifest';
+              input.click();
+            }}
+          >
+            <Cable color={cable} />
+            <span>
+              <strong>{title}</strong>
+              <small>{category}</small>
+            </span>
+            <span>{description}</span>
+            <span aria-hidden="true">↗</span>
+            <span className="pointer-note" aria-hidden="true">
+              <b>{kind === 'demo' ? 'ETL' : category.slice(0, 3)}</b>
+              {kind === 'demo' ? 'Run demo' : 'Choose files'}
+            </span>
+          </button>
+        ))}
+    </section>
+  );
+}
+
+export default function Landing({
+  onFiles,
+  onDemo,
+  onOpen,
+  busy,
+  status,
+  loadDemo,
+}: InputProps & {
+  loadDemo: (mode: Mode, compare: boolean) => void;
+  onDemo: () => void;
+  onOpen: (mode: Mode) => void;
+  status: ReactNode;
+}) {
+  const motion = useMotion();
+  useEffect(() => {
+    if (!motion) return;
+    const targets = document.querySelectorAll<HTMLElement>(
+      '.directory h2, .directory p, .filter-bar, .file-row, .showcase > *, .local-strip h2, .local-strip button, .replay > *, .closing > *, .site-end nav, .signature'
+    );
+    const observer = new IntersectionObserver(entries => {
+      let delay = 0;
+      for(const entry of entries) {
+        const el = entry.target as HTMLElement;
+        if(entry.isIntersecting) {
+          el.style.setProperty('--delay', Math.min(delay,210)+'ms');
+          el.classList.add('arrived');
+          delay += 65;
+        } else if(entry.boundingClientRect.top > 0) el.classList.remove('arrived');
+      }
+    },{ rootMargin: '0px 0px -4% 0px' });
+    targets.forEach(el => observer.observe(el));
+    return () => {
+      observer.disconnect();
+      targets.forEach(el => el.classList.remove('arrived'));
+    };
+  }, [motion]);
+  const go = (id: Destination) => {
+    if (id !== 'files') return onOpen(id);
+    const files = document.getElementById('files')!;
+    files.focus({ preventScroll: true });
+    files.scrollIntoView({ block: 'start' });
+  };
+  return (
+    <div className="front">
+      <Opening go={go} demo={onDemo} busy={busy} />
+      <div className="front-status" aria-live="polite">
+        {status}
+      </div>
+      <Connection />
+      <section className="pillars" aria-label="Pipeline tools">
+        {pillars.map(([name, detail, id, background, color], i) => (
+          <button key={name} style={{ background, color, '--level': i } as CSSProperties} onClick={() => go(id)}>
+            <span>{name}</span>
+            <small>{detail} ↗</small>
+          </button>
+        ))}
       </section>
-      <div className="technology-strip"><span>Built for your data stack. Executed in your browser.</span><div>{['Apache Spark', 'dbt manifests', 'sqlglot', 'SQL lineage', 'Web Workers', 'Pyodide WASM'].map((item) => <span key={item}>{item}</span>)}</div></div>
-      </div>
-      <section className="landing-section" id="interactive-suite">
-      <div className="section-intro"><div><span className="section-kicker">01 / Dual diagnostic workspace</span><h2>Two targeted lenses.<br className="mobile-break" /> <em>One client-side engine.</em></h2></div><p>Analyze distributed execution traces and parse multi-dialect SQL lineage in your browser. Start with your files or explore the demo.</p></div>
-      {status}
-      <div className="drops">
-        <Drop
-          title="Spark Doctor"
-          icon={SparkIcon}
-          accept=".json,.log,.gz,.txt,application/json,application/gzip,*/*"
-          button="Choose event logs"
-          onFiles={onFiles}
-          items={[
-            'Spark event logs (spark.eventLog.dir): plain or .gz',
-            'Load two runs of the same job to compare them',
-            'Findings for skew, spill, GC, small files, idle cores and config, each with a fix',
-          ]}
-        />
-        <Drop
-          title="Lineage Explorer"
-          icon={LineageIcon}
-          accept=".sql,.json"
-          button="Choose SQL files"
-          onFiles={onFiles}
-          items={[
-            '.sql files (CTAS, INSERT, MERGE, views, DDL), in any order',
-            'or a dbt target/manifest.json (compiled SQL, docs and tests)',
-            'Column-level lineage with impact analysis, powered by sqlglot',
-          ]}
-        />
-      </div>
+      <Directory onFiles={onFiles} onDemo={onDemo} busy={busy} />
+      <section className="showcase">
+        <h2>
+          Inside the
+          <br />
+          nightly
+          <br />
+          orders demo
+        </h2>
+        {previews.map(([image, title, label, id]) => (
+          <button
+            key={image}
+            disabled={busy}
+            onClick={() => loadDemo(id, image === 'compare')}
+            onPointerEnter={(e) => {
+              const rect = e.currentTarget.getBoundingClientRect();
+              e.currentTarget.style.setProperty('--ox', e.clientX - rect.left + 'px');
+              e.currentTarget.style.setProperty('--oy', e.clientY - rect.top + 'px');
+            }}
+          >
+            <img loading="lazy" src={'./' + image + '.webp'} alt="" />
+            <span>
+              <b>{title}</b>
+              {label} · Run demo ↗
+            </span>
+          </button>
+        ))}
       </section>
-      <section className="landing-section architecture-panel"><div><span className="section-kicker">A browser-native architecture</span><h2>A focused engine.<br />A lighter footprint.</h2><p>Your event logs are parsed in Web Workers. Your SQL is resolved by Python and sqlglot through Pyodide. The analysis stays in this tab.</p></div><div className="terminal-preview"><div className="terminal-bar"><span>● ● ●</span><span>pipescope / browser runtime</span></div><pre>{`> load nightly_orders_etl\n\n  ✓ Parse Spark event logs in a worker\n  ✓ Resolve SQL column dependencies\n  ✓ Correlate runtime with table lineage\n\n  Your files. Your browser. Your analysis.`}</pre></div></section>
-      <section className="privacy-feature landing-section"><div><span className="section-kicker">Local by design</span><h2>Your telemetry never leaves<br /><em>your browser sandbox.</em></h2><p>Files are processed in memory. The SQL engine downloads on first use; your event logs and SQL are never uploaded.</p></div><div className="privacy-grid">{[['Zero uploads', 'Local file processing'], ['Worker parsing', 'Responsive analysis'], ['Python via WASM', 'SQL AST resolution'], ['Open source', 'Inspect the engine']].map(([title, text]) => <div key={title}><span aria-hidden="true">◈</span><strong>{title}</strong><small>{text}</small></div>)}</div></section>
-      <section className="landing-section" id="diagnostic-preview"><div className="section-intro"><div><span className="section-kicker">02 / From execution to impact</span><h2>Correlate runtime cost directly with <em>data lineage.</em></h2></div></div><div className="workflow-preview"><div className="preview-map"><span className="section-kicker">One connected view</span><div className="preview-nodes"><span>bronze.raw_orders<small>Source data</small></span><i>↓</i><span>silver.orders<small>Clean &amp; transform</small></span><i>↓</i><span className="hot-node">gold.fct_order_items<small>Inspect runtime &amp; findings</small></span><i>↓</i><span>gold.mart_daily_revenue<small>Downstream model</small></span></div></div><div className="preview-copy"><span className="section-kicker">The nightly orders demo</span><h3>Find the bottleneck.<br /><em>Follow its impact.</em></h3><p>Compare two real sample runs, inspect stage skew and spill, and trace the SQL columns behind the tables they build.</p><ul><li>Inspect evidence and suggested fixes</li><li>Compare runtime before and after tuning</li><li>Trace upstream sources and downstream impact</li></ul><button className="btn" onClick={onDemo} disabled={busy}>Open the demo workspace ↗</button></div></div></section>
+      <section className="local-strip">
+        <h2>
+          Your data stays
+          <br />
+          in your browser
+        </h2>
+        <div>
+          {[
+            ['Spark event logs', 'Web Workers parse plain or gzipped logs in the background.'],
+            ['SQL and dbt', 'Python and sqlglot download on first use and run locally through Pyodide.'],
+            ['Open source', 'Read the processing steps and learn how to prepare your files.'],
+          ].map(([title, detail]) => (
+            <button key={title} onClick={() => go('docs')}>
+              {detail}
+              <b>{title} ↗</b>
+            </button>
+          ))}
+        </div>
+      </section>
+      <section className="replay">
+        <h2>
+          One slow task
+          <br />
+          held up the run
+        </h2>
+        <p>
+          In the sample job, one task read 4.2 GB while the median task read 26 MB. Watch the same workload finish in 4.5
+          minutes after tuning.
+        </p>
+        <StageReplay />
+      </section>
+      <section className="closing">
+        <h2>Find your slowest stage</h2>
+        <div>
+          <button onClick={() => go('files')}>Open files</button>
+          <button onClick={onDemo} disabled={busy}>
+            Run demo ↗
+          </button>
+        </div>
+      </section>
     </div>
   );
 }

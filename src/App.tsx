@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
-import Landing from './components/Landing';
+import Landing, { FileButton } from './components/Landing';
 import Documentation from './components/Documentation';
 import { Empty, Progress } from './components/ui';
 import { analyzeLineage, loadSampleSql } from './lineage/client';
@@ -12,7 +12,7 @@ const SparkView = lazy(() => import('./views/spark/SparkView'));
 const LineageView = lazy(() => import('./views/lineage/LineageView'));
 const PipelineMap = lazy(() => import('./views/map/PipelineMap'));
 
-type Mode = 'home' | 'spark' | 'lineage' | 'map' | 'docs';
+export type Mode = 'home' | 'spark' | 'lineage' | 'map' | 'docs';
 
 interface Busy {
   label: string;
@@ -24,6 +24,7 @@ const isManifest = (f: File) => /manifest\.json$/i.test(f.name);
 
 export default function App() {
   const [mode, setMode] = useState<Mode>('home');
+  const [compare, setCompare] = useState(false);
   const [runs, setRuns] = useState<Analysis[]>([]);
   const [busy, setBusy] = useState<Busy | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -80,44 +81,68 @@ export default function App() {
               await runLineage({ manifest: await manifest.text() });
               setFiles([]);
             } else {
-              const loaded = await Promise.all(sql.map(async (f) => ({ name: (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name, sql: await f.text() })));
+              const loaded = await Promise.all(
+                sql.map(async (f) => ({
+                  name: (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name,
+                  sql: await f.text(),
+                })),
+              );
               loaded.sort((a, b) => a.name.localeCompare(b.name));
               setFiles(loaded);
               await runLineage({ files: loaded, dialect });
             }
-            if (!spark.length) setMode('lineage');
+            if (!spark.length) setMode(mode === 'map' && runs.length ? 'map' : 'lineage');
           })(),
         );
       }
       if (spark.length) {
-        jobs.push(ingestSpark(spark.map((f) => ({ blob: f, name: f.name }))).then(() => setMode('spark')));
+        setCompare(spark.length === 2);
+        jobs.push(
+          ingestSpark(
+            spark.map((f) => ({ blob: f, name: f.name })),
+            spark.length === 2,
+          ),
+        );
       }
       const results = await Promise.allSettled(jobs);
       const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+      if (spark.length && !failed) setMode(sql.length || manifest || (mode === 'map' && lineage) ? 'map' : 'spark');
       if (failed) setError(failed.reason instanceof Error ? failed.reason.message : String(failed.reason));
       setBusy(null);
     },
-    [dialect, ingestSpark, runLineage],
+    [dialect, ingestSpark, runLineage, mode, runs.length, lineage],
   );
 
-  const onDemo = useCallback(async () => {
-    setError(null);
-    const spark = (async () => {
-      const items = await Promise.all(SAMPLE_RUNS.map(async (r) => ({ name: `nightly_orders_etl.${r}.eventlog.gz`, blob: await fetchSample(`nightly_orders_etl.${r}.eventlog.gz`) })));
-      await ingestSpark(items, true);
-      setMode('spark');
-    })();
-    const sql = (async () => {
-      const sample = await loadSampleSql();
-      setFiles(sample);
-      setDialect('databricks');
-      await runLineage({ files: sample, dialect: 'databricks' });
-    })();
-    const results = await Promise.allSettled([spark, sql]);
-    const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
-    if (failed) setError(failed.reason instanceof Error ? failed.reason.message : String(failed.reason));
-    setBusy(null);
-  }, [ingestSpark, runLineage]);
+  const loadDemo = useCallback(
+    async (target: Mode, compareRuns = false) => {
+      setCompare(compareRuns);
+      setError(null);
+      const spark = (async () => {
+        const items = await Promise.all(
+          SAMPLE_RUNS.map(async (r) => ({
+            name: `nightly_orders_etl.${r}.eventlog.gz`,
+            blob: await fetchSample(`nightly_orders_etl.${r}.eventlog.gz`),
+          })),
+        );
+        await ingestSpark(items, true);
+        if (target === 'spark') setMode('spark');
+      })();
+      const sql = (async () => {
+        const sample = await loadSampleSql();
+        setFiles(sample);
+        setDialect('databricks');
+        await runLineage({ files: sample, dialect: 'databricks' });
+      })();
+      const results = await Promise.allSettled([spark, sql]);
+      const failed = results.find((r): r is PromiseRejectedResult => r.status === 'rejected');
+      if (failed) setError(failed.reason instanceof Error ? failed.reason.message : String(failed.reason));
+      else if (target !== 'spark') setMode(target);
+      setBusy(null);
+    },
+    [ingestSpark, runLineage],
+  );
+
+  const onDemo = () => loadDemo(mode === 'map' || mode === 'lineage' ? mode : 'spark');
 
   const reanalyse = useCallback(async () => {
     setError(null);
@@ -143,11 +168,21 @@ export default function App() {
     };
   }, [onFiles]);
 
+  const pending = !!busy || !!lineageStatus;
   const status = (
     <>
       {busy && <Progress value={busy.progress} label={busy.label} />}
-      {lineageStatus && <Progress value={0.5} label={`Lineage: ${lineageStatus} (the first run downloads Python + sqlglot, about 13 MB, then it is cached)`} />}
-      {error && <div className="error-box" role="alert">{error}</div>}
+      {lineageStatus && (
+        <Progress
+          value={0.5}
+          label={`Lineage: ${lineageStatus} (the first run downloads Python + sqlglot, about 13 MB, then it is cached)`}
+        />
+      )}
+      {error && (
+        <div className="error-box" role="alert">
+          {error}
+        </div>
+      )}
     </>
   );
 
@@ -159,56 +194,134 @@ export default function App() {
     { id: 'docs', label: 'Documentation', ready: true },
   ];
 
+  const active = modes.find((m) => m.id === mode)!;
   return (
     <div className={`app mode-${mode}`}>
       <div className="workspace">
-        <header className="topbar">
-          <button className="mobile-brand" onClick={() => setMode('home')} aria-label="PipeScope home"><img src="./pipescope-icon.svg" width="22" height="22" alt="" aria-hidden="true" />PipeScope</button>
-          <nav className="editorial-nav" aria-label="Main navigation">
-            {modes.map((m) => <button key={m.id} className={mode === m.id ? 'active' : ''} aria-current={mode === m.id ? 'page' : undefined} onClick={() => setMode(m.id)}>{m.label}</button>)}
-          </nav>
-          <span className="privacy" title="Event logs and SQL are processed inside this browser tab. Nothing is uploaded.">
-            <i />
-            <span>runs in your browser</span>
-            <b>│</b>
-            <span className="runtime">▣ Pyodide &amp; Web Workers</span>
-          </span>
-          <span className="spacer" />
-          <a className="github-button" href="https://github.com/adityamalviya04692/pipescope" target="_blank" rel="noreferrer">GitHub ↗</a>
-          <button className="btn header-demo" onClick={onDemo} disabled={!!busy || !!lineageStatus}>Explore demo ↗</button>
-        </header>
+        {mode !== 'home' && (
+          <header className="topbar">
+            <button className="mobile-brand" onClick={() => setMode('home')} aria-label="PipeScope home">
+              PIPESCOPE
+            </button>
+            <nav className="editorial-nav" aria-label="Main navigation">
+              {modes.map((m) => (
+                <button
+                  key={m.id}
+                  className={mode === m.id ? 'active' : ''}
+                  aria-current={mode === m.id ? 'page' : undefined}
+                  onClick={() => setMode(m.id)}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </nav>
+            <span className="privacy" title="Event logs and SQL are processed inside this browser tab. Nothing is uploaded.">
+              <i />
+              <span>runs in your browser</span>
+              <b>│</b>
+              <span className="runtime">▣ Pyodide &amp; Web Workers</span>
+            </span>
+            <span className="spacer" />
+            <a
+              className="github-button"
+              href="https://github.com/adityamalviya04692/Project-PipeScope"
+              target="_blank"
+              rel="noreferrer"
+            >
+              GitHub ↗
+            </a>
+            <button className="btn header-demo" onClick={onDemo} disabled={pending}>
+              Explore demo ↗
+            </button>
+          </header>
+        )}
 
         <main className="main">
-        <div className="view-enter" key={mode}>
-          {mode === 'home' && <Landing onFiles={onFiles} onDemo={onDemo} busy={!!busy || !!lineageStatus} status={status} />}
-          {mode === 'docs' && <Documentation onDemo={onDemo} busy={!!busy || !!lineageStatus} />}
-          {mode !== 'home' && status}
-          <Suspense fallback={<Progress value={0.3} label="Loading view…" />}>
-            {mode === 'spark' && (runs.length ? <SparkView runs={runs} onSwap={() => setRuns(([a, b]) => [b, a])} /> : <Empty>Drop a Spark event log anywhere on the page, or load the demo from the home screen.</Empty>)}
-            {mode === 'lineage' &&
-              (lineage ? (
-                <LineageView result={lineage} files={files} dialect={dialect} busy={!!lineageStatus} onFilesChange={(f, d) => (setFiles(f), setDialect(d))} onAnalyze={reanalyse} />
-              ) : (
-                <Empty>{lineageStatus ? 'Analysing your SQL…' : 'Drop .sql files or a dbt manifest.json anywhere on the page, or load the demo from the home screen.'}</Empty>
-              ))}
-            {mode === 'map' &&
-              (lineage && runs.length ? (
-                <PipelineMap lineage={lineage} runs={runs} />
-              ) : (
-                <Empty>
-                  The pipeline map needs both a Spark event log and the SQL that the run executed. {!runs.length && 'No Spark log loaded yet. '}
-                  {!lineage && 'No SQL loaded yet. '}
-                  <button className="btn small" onClick={onDemo} disabled={!!busy || !!lineageStatus}>Load the demo pipeline</button>
-                </Empty>
-              ))}
-          </Suspense>
-        </div>
+          <div className="view-enter" key={mode}>
+            {mode === 'home' && (
+              <Landing
+                loadDemo={loadDemo}
+                onFiles={onFiles}
+                onDemo={onDemo}
+                busy={pending}
+                status={status}
+                onOpen={setMode}
+              />
+            )}
+            {mode === 'docs' && <Documentation onDemo={onDemo} busy={pending} />}
+            {mode !== 'home' && status}
+            {!active.ready && (
+              <Empty>
+                <h2>{active.label}</h2>
+                <p>
+                  {mode === 'spark'
+                    ? 'Choose one Spark event log or two runs to compare. Plain and gzipped logs are supported.'
+                    : mode === 'lineage'
+                      ? 'Choose SQL files or a compiled dbt manifest.json to trace column dependencies.'
+                      : !runs.length && !lineage
+                        ? 'Choose a Spark event log together with its SQL files or dbt manifest to connect runtime and lineage.'
+                        : !runs.length
+                          ? 'Add the matching Spark event log to your lineage graph.'
+                          : 'Add the matching SQL files or dbt manifest to your Spark run.'}
+                </p>
+                <FileButton onFiles={onFiles} busy={pending} kind={mode} />
+                <button className="btn ghost" onClick={onDemo} disabled={pending}>
+                  Load demo pipeline
+                </button>
+                <p>Or drop files anywhere. Analysis runs in this tab.</p>
+              </Empty>
+            )}
+            <Suspense fallback={<Progress value={0.3} label="Loading view…" />}>
+              {mode === 'spark' && runs.length > 0 && (
+                <SparkView compare={compare} runs={runs} onSwap={() => setRuns(([a, b]) => [b, a])} />
+              )}
+              {mode === 'lineage' && lineage && (
+                <LineageView
+                  result={lineage}
+                  files={files}
+                  dialect={dialect}
+                  busy={!!lineageStatus}
+                  onFilesChange={(f, d) => (setFiles(f), setDialect(d))}
+                  onAnalyze={reanalyse}
+                />
+              )}
+              {mode === 'map' && lineage && runs.length > 0 && <PipelineMap lineage={lineage} runs={runs} />}
+            </Suspense>
+          </div>
         </main>
-        <footer className="editorial-footer">
-          <div><button className="footer-brand" onClick={() => setMode('home')}><img src="./pipescope-icon.svg" width="26" height="26" alt="" />PipeScope <small>v1.4</small></button><p>Understand your pipelines.<br />Spark diagnostics and column-level SQL lineage, entirely in your browser.</p><span className="footer-privacy">● Your files stay in this browser.</span></div>
-          <div><span>Analyzers</span><button onClick={() => setMode('spark')}>Spark Doctor</button><button onClick={() => setMode('lineage')}>Lineage Explorer</button><button onClick={() => setMode('map')}>Pipeline Map</button></div>
-          <div><span>Architecture</span><button onClick={() => setMode('docs')}>Browser engine</button><button onClick={() => setMode('docs')}>Event log recipes</button><button onClick={() => setMode('docs')}>Security &amp; privacy</button></div>
-          <div><span>Project</span><a href="https://github.com/adityamalviya04692/pipescope" target="_blank" rel="noreferrer">GitHub repository ↗</a><a href="https://github.com/adityamalviya04692/pipescope/blob/main/LICENSE" target="_blank" rel="noreferrer">MIT license ↗</a><p>Built by Aditya Malviya</p></div>
+        <footer className="site-end">
+          <nav aria-label="Footer">
+            <div>
+              {modes.map((m) => (
+                <button key={m.id} onClick={() => (m.id === mode ? window.scrollTo(0, 0) : setMode(m.id))}>
+                  {m.label}
+                </button>
+              ))}
+            </div>
+            <div>
+              <a href="https://github.com/adityamalviya04692/Project-PipeScope" target="_blank" rel="noreferrer">
+                GitHub ↗
+              </a>
+              <a
+                href="https://github.com/adityamalviya04692/Project-PipeScope/blob/main/LICENSE"
+                target="_blank"
+                rel="noreferrer"
+              >
+                MIT license ↗
+              </a>
+            </div>
+          </nav>
+          <button
+            className="signature"
+            onClick={() => (mode === 'home' ? window.scrollTo(0, 0) : setMode('home'))}
+            aria-label="PipeScope home"
+          >
+            PIPESCOPE
+          </button>
+          <div>
+            <span>Built by Aditya Malviya</span>
+            <span>Files stay in your browser</span>
+          </div>
         </footer>
       </div>
     </div>

@@ -4,9 +4,9 @@
 
 It is a static site: logs are parsed in a Web Worker and SQL lineage runs **Python (sqlglot) inside the browser via Pyodide**. Nothing is uploaded, and it is hosted free on GitHub Pages.
 
-**[Live demo →](https://adityamalviya04692.github.io/pipescope/)** · click **"Explore the demo pipeline"**
+**[Published site →](https://adityamalviya04692.github.io/Project-PipeScope/)** · Choose **Run demo** in the local redesign.
 
-![CI](https://github.com/adityamalviya04692/pipescope/actions/workflows/deploy.yml/badge.svg)
+![CI](https://github.com/adityamalviya04692/Project-PipeScope/actions/workflows/deploy.yml/badge.svg)
 
 ![Pipeline map: Spark runtime on the lineage graph](docs/pipeline-map.jpg)
 

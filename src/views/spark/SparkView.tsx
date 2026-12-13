@@ -12,9 +12,9 @@ import Timeline from './Timeline';
 
 type Tab = 'overview' | 'timeline' | 'stages' | 'dag' | 'plans' | 'config' | 'compare';
 
-export default function SparkView({ runs, onSwap }: { runs: Analysis[]; onSwap: () => void }) {
+export default function SparkView({ runs, onSwap, compare }: { compare: boolean; runs: Analysis[]; onSwap: () => void }) {
   const [runIdx, setRunIdx] = useState(0);
-  const [tab, setTab] = useState<Tab>('overview');
+  const [tab, setTab] = useState<Tab>(compare && runs.length === 2 ? 'compare' : 'overview');
   const [stageKey, setStageKey] = useState<string | null>(null);
   const [sqlId, setSqlId] = useState<number | null>(null);
   const a = runs[Math.min(runIdx, runs.length - 1)];
@@ -45,7 +45,7 @@ export default function SparkView({ runs, onSwap }: { runs: Analysis[]; onSwap: 
       <div className="view-head">
         <div>
           <div className="view-eyebrows"><span>Heuristic engine</span><b>● {a.findings.length} diagnostics computed</b></div>
-          <h2>Spark Doctor: isolate <em>skew, memory spill,</em> and silent executor waste.</h2>
+          <h2>Spark Doctor</h2>
           <p className="meta">
             {a.summary.appName} · {a.summary.appId} · {runLabel(a)} · {fmtDuration(a.summary.duration)} · Spark {a.summary.sparkVersion}
           </p>

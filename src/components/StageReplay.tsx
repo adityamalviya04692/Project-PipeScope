@@ -1,3 +1,4 @@
+import { useMotion } from '../motion';
 import { useEffect, useRef, useState } from 'react';
 
 /* Landing hero: stage 13 of the bundled nightly_orders_etl demo, replayed. Executor task bars race,
@@ -13,30 +14,26 @@ const AFTER = [1.0, 0.9, 1.1, 1.0, 0.95, 1.05, 1.0, 1.25, 0.9, 1.1, 1.0, 0.95];
 const T = { before: [0.3, 6.6], diag: 6.4, swap: 9.2, after: [9.6, 12.2] };
 
 export default function StageReplay() {
-  const reduce = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduce = !useMotion();
   const [t, setT] = useState(reduce ? 8 : 0);
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (reduce) return;
-    let raf = 0;
-    let start = performance.now();
-    let visible = true;
-    const io = new IntersectionObserver(([e]) => {
-      visible = e.isIntersecting;
-      if (visible) start = performance.now() - t * 1000;
-    });
-    if (root.current) io.observe(root.current);
+    if (reduce) { setT(8); return; }
+    let raf = 0, start = 0;
     const tick = (now: number) => {
-      if (visible) setT(((now - start) / 1000) % LOOP);
+      setT(((now - start) / 1000) % LOOP);
       raf = requestAnimationFrame(tick);
     };
-    raf = requestAnimationFrame(tick);
-    return () => {
+    const io = new IntersectionObserver(([entry]) => {
       cancelAnimationFrame(raf);
-      io.disconnect();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+      if (entry.isIntersecting) {
+        start = performance.now();
+        raf = requestAnimationFrame(tick);
+      }
+    });
+    io.observe(root.current!);
+    return () => { cancelAnimationFrame(raf); io.disconnect(); };
   }, [reduce]);
 
   const after = t >= T.swap;
