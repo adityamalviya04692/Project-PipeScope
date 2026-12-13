@@ -1,4 +1,3 @@
-import { toggleMotion, useMotion } from '../motion';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Mode } from '../App';
 
@@ -50,7 +49,6 @@ function LocalClock() {
 
 export function Opening({ go, demo, busy }: { go: (id: Destination) => void; demo: () => void; busy: boolean }) {
   const root = useRef<HTMLElement>(null);
-  const motion = useMotion();
   const menu = useRef<HTMLDialogElement>(null);
   const bar = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -70,7 +68,7 @@ export function Opening({ go, demo, busy }: { go: (id: Destination) => void; dem
       const previous = last;
       last = y;
       if (y > el.offsetHeight && previous > el.offsetHeight) return;
-      const p = !motion ? 0 : clamp(y / Math.max(1, distance));
+      const p = clamp(y / Math.max(1, distance));
       const exit = phase(p, 0.81, 1);
       grid.inert = p > 0.22;
       const set = (k: string, v: number) => el.style.setProperty('--' + k, String(v));
@@ -101,7 +99,7 @@ export function Opening({ go, demo, busy }: { go: (id: Destination) => void; dem
     addEventListener('scroll', draw, { passive: true });
     addEventListener('resize', draw);
     function pan(e: PointerEvent) {
-      if (e.pointerType !== 'mouse' || !motion || grid.inert) return;
+      if (e.pointerType !== 'mouse' || grid.inert) return;
       photo.style.translate = `${(0.5-e.clientX/innerWidth)*2}% ${(0.5-e.clientY/innerHeight)*2}%`;
     }
     function reset() { photo.style.translate = ''; }
@@ -115,10 +113,8 @@ export function Opening({ go, demo, busy }: { go: (id: Destination) => void; dem
       grid.removeEventListener('pointerleave',reset);
       reset();
     };
-  }, [motion]);
-  const control = <button className="motion-switch" onClick={toggleMotion} aria-pressed={motion} aria-label="Animations">
-    <i aria-hidden="true"/>{motion ? 'Motion on' : 'Motion off'}
-  </button>;
+  }, []);
+
   const links = sections.map(([id, name]) => (
     <button
       key={id}
@@ -134,7 +130,7 @@ export function Opening({ go, demo, busy }: { go: (id: Destination) => void; dem
   return (
     <>
       <header className="mast" ref={bar}>
-        <div className="mast-info"><LocalClock />{control}</div>
+        <LocalClock />
         <button className="mast-brand" onClick={() => window.scrollTo(0, 0)}>
           PIPESCOPE
         </button>
@@ -154,7 +150,7 @@ export function Opening({ go, demo, busy }: { go: (id: Destination) => void; dem
       </header>
       <dialog ref={menu} className="nav-dialog" aria-label="Navigation">
         <button onClick={() => menu.current?.close()}>Close ×</button>
-        <nav>{links}</nav>{control}
+        <nav>{links}</nav>
       </dialog>
       <section className="opening" ref={root} aria-label="PipeScope">
         <div className="opening-stage">
@@ -215,9 +211,7 @@ export function Cable({ color, flip = false }: { color: string; flip?: boolean }
 
 export function Connection() {
   const root = useRef<HTMLElement>(null);
-  const motion = useMotion();
   useEffect(() => {
-    if(!motion) return;
     const el = root.current!;
     let raf = 0,
       previous = window.scrollY,
@@ -252,7 +246,7 @@ export function Connection() {
       removeEventListener('scroll', draw);
       cancelAnimationFrame(raf);
     };
-  }, [motion]);
+  }, []);
   return (
     <section className="connection" ref={root}>
       <div>

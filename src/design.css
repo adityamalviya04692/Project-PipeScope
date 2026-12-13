@@ -290,12 +290,3 @@
   .connection p {font-size:clamp(12px,3.5svh,16px);margin-top:8px}
   .pillars button span {font-size:23svh}
 }
-html[data-motion="reduced"] {
-  .front *,.front *::after {animation:none!important;transition:none!important}
-  .opening,.connection {height:auto;margin:0}
-  .opening-stage,.connection>div,.pillars button {position:relative;top:auto}
-  .opening-stage h2,.constellation,.connection>div>h2,.spool,.model-roll {display:none}
-  .connection>div {height:auto;padding:12vw 6vw;justify-content:center}
-  .connection article {position:static;translate:none;opacity:1;width:min(520px,100%)}
-}
-

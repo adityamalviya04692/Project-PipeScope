@@ -1,4 +1,3 @@
-import { useMotion } from '../motion';
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Mode } from '../App';
 import { Cable, Connection, Opening, type Destination } from './Opening';
@@ -144,9 +143,7 @@ export default function Landing({
   onOpen: (mode: Mode) => void;
   status: ReactNode;
 }) {
-  const motion = useMotion();
   useEffect(() => {
-    if (!motion) return;
     const targets = document.querySelectorAll<HTMLElement>(
       '.directory h2, .directory p, .filter-bar, .file-row, .showcase > *, .local-strip h2, .local-strip button, .replay > *, .closing > *, .site-end nav, .signature'
     );
@@ -166,7 +163,7 @@ export default function Landing({
       observer.disconnect();
       targets.forEach(el => el.classList.remove('arrived'));
     };
-  }, [motion]);
+  }, []);
   const go = (id: Destination) => {
     if (id !== 'files') return onOpen(id);
     const files = document.getElementById('files')!;

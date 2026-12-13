@@ -1,10 +1,9 @@
-import { useMotion } from '../motion';
 import { useEffect, useRef, useState } from 'react';
 
 /* Landing hero: stage 13 of the bundled nightly_orders_etl demo, replayed. Executor task bars race,
    one straggler keeps running (skew), the doctor pins its finding on it, then the tuned run replays
    with even bars. Every number is from the two sample event logs in public/sample. State derives
-   from elapsed time; the loop pauses off-screen; reduced motion shows the diagnosed frame. */
+   from elapsed time; the loop pauses off-screen. */
 
 const LOOP = 16;
 const STRAGGLER = 7;
@@ -14,12 +13,10 @@ const AFTER = [1.0, 0.9, 1.1, 1.0, 0.95, 1.05, 1.0, 1.25, 0.9, 1.1, 1.0, 0.95];
 const T = { before: [0.3, 6.6], diag: 6.4, swap: 9.2, after: [9.6, 12.2] };
 
 export default function StageReplay() {
-  const reduce = !useMotion();
-  const [t, setT] = useState(reduce ? 8 : 0);
+  const [t, setT] = useState(0);
   const root = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    if (reduce) { setT(8); return; }
     let raf = 0, start = 0;
     const tick = (now: number) => {
       setT(((now - start) / 1000) % LOOP);
@@ -34,7 +31,7 @@ export default function StageReplay() {
     });
     io.observe(root.current!);
     return () => { cancelAnimationFrame(raf); io.disconnect(); };
-  }, [reduce]);
+  }, []);
 
   const after = t >= T.swap;
   const [a, b] = after ? T.after : T.before;

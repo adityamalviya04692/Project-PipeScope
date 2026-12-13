@@ -1,17 +1,10 @@
-.mast-info,.front .motion-switch {display:flex;align-items:center;gap:18px}
-.front .motion-switch {gap:7px;font-size:10px;font-weight:500;letter-spacing:.04em;min-height:36px}
-.motion-switch i {display:block;width:24px;height:14px;border-radius:10px;background:#d4d9cf;padding:3px;transition:background .2s}
-.motion-switch i::before {content:'';display:block;width:8px;height:8px;border-radius:50%;background:#192017;transition:transform .28s var(--ease-out)}
-.motion-switch[aria-pressed=true] i {background:var(--lime)}
-.motion-switch[aria-pressed=true] i::before {transform:translateX(10px)}
-@media(max-width:700px){.mast-info{display:none}}
 .signal {left:0;top:0}
 @keyframes enter-section {from{opacity:0;transform:translateY(34px)}}
 @keyframes enter-line {from{opacity:.15;clip-path:inset(0 0 100%);translate:0 20px}to{clip-path:inset(0)}}
 @keyframes arrow-out {0%{transform:translateX(0)}45%{transform:translateX(16px);opacity:0}46%{transform:translateX(-20px);opacity:0}100%{transform:translateX(0);opacity:1}}
 @keyframes slide-menu {from{transform:translateY(-100%)}}
 @keyframes cable-drift {to{stroke-dashoffset:-136}}
-html[data-motion=full] {
+html {
   --glide:cubic-bezier(.2,.75,.18,1);
   .arrived {animation:enter-section .7s var(--delay,0s) var(--glide) backwards}
   h2.arrived,.signature.arrived {animation-name:enter-line;animation-duration:.85s}
@@ -62,7 +55,3 @@ html[data-motion=full] {
   :is(.btn,.mast .action,.closing button,.editorial-nav button,.segmented button,.filter-bar button):active {transform:scale(.95);transition-duration:80ms}
 }
 @keyframes grow-bar {from{transform:scaleX(0)}}
-html[data-motion=reduced] .photo-grid nav button:hover {background:#161e185e}
-html[data-motion=reduced] .photo-grid nav button:hover span:first-child {text-decoration:underline}
-html[data-motion=reduced] .mast.away {transform:none}
-
