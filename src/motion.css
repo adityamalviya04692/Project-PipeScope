@@ -10,7 +10,7 @@ html {
   h2.arrived,.signature.arrived {animation-name:enter-line;animation-duration:.85s}
   .nav-dialog[open] {animation:slide-menu .44s var(--glide)}
   .nav-dialog[open] nav button {animation:enter-section .48s .12s var(--glide) backwards}
-  .photo-grid img {scale:1.028;transition:translate .8s var(--glide),scale .8s var(--glide)}
+  .photo-grid img {scale:1.008;transition:translate .8s var(--glide),scale .8s var(--glide)}
   .photo-grid nav button span:first-child,.file-row>span:first-of-type,.file-row>span:nth-of-type(3),.local-strip b {
     transition:translate .45s var(--glide),color .26s;
   }
@@ -34,12 +34,12 @@ html {
   .view-head h2 {animation:enter-line .52s var(--glide) backwards}
   .waterfall-bar,.bar-cell .bar {transform-origin:left;animation:grow-bar .6s var(--glide) backwards}
   @media(hover:hover) and (pointer:fine) {
-    .photo-grid:has(nav button:hover) img {scale:1.055}
+    .photo-grid:has(nav button:hover) img {scale:1.016}
     .photo-grid nav button:hover span:first-child,.site-end nav :is(a,button):hover,.github-button:hover,.filter-bar>button:hover {
       background-size:100% 1px;text-decoration:none;translate:0 -5px
     }
     .photo-grid nav button:hover span+span {animation:arrow-out .46s var(--glide) both}
-    .photo-grid nav button:hover {background:linear-gradient(0deg,#0005,transparent 42%)}
+    .photo-grid nav button:hover {background:linear-gradient(0deg,#fff9,transparent 42%)}
     .mast .action:hover,.header-demo.btn:hover:not(:disabled),.closing button:hover {background:var(--lime);color:white;transform:translateY(-3px)}
     .mast .action:hover::after,.header-demo.btn:hover::after,.closing button:hover::after {transform:translateY(0)}
     .file-row:hover>span:first-of-type {translate:14px 0}

@@ -100,7 +100,7 @@ export function Opening({ go, demo, busy }: { go: (id: Destination) => void; dem
     addEventListener('resize', draw);
     function pan(e: PointerEvent) {
       if (e.pointerType !== 'mouse' || grid.inert) return;
-      photo.style.translate = `${(0.5-e.clientX/innerWidth)*2}% ${(0.5-e.clientY/innerHeight)*2}%`;
+      photo.style.translate = `${(0.5-e.clientX/innerWidth)*1.1}% ${(0.5-e.clientY/innerHeight)*1.1}%`;
     }
     function reset() { photo.style.translate = ''; }
     grid.addEventListener('pointermove',pan);
@@ -132,7 +132,7 @@ export function Opening({ go, demo, busy }: { go: (id: Destination) => void; dem
       <header className="mast" ref={bar}>
         <LocalClock />
         <button className="mast-brand" onClick={() => window.scrollTo(0, 0)}>
-          PIPESCOPE
+          <img className="pipe-mark" src="./pipe-mark.svg" alt="" />PIPESCOPE
         </button>
         <button className="action" disabled={busy} onClick={demo}>
           {busy ? 'Loading…' : 'Run demo'}
@@ -155,7 +155,7 @@ export function Opening({ go, demo, busy }: { go: (id: Destination) => void; dem
       <section className="opening" ref={root} aria-label="PipeScope">
         <div className="opening-stage">
           <div className="photo-grid">
-            <img src="./exchange.webp" alt="" fetchPriority="high" />
+            <img src="./lineage-light.webp" alt="" fetchPriority="high" />
             <i />
             <i />
             <i />

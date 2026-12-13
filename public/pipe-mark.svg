@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-label="PipeScope">
+  <rect width="48" height="48" rx="11" fill="#192017"/>
+  <path fill="#b3ef70" d="M9 40V8h17a14 14 0 1 1 0 28h-5v-6h5a8 8 0 1 0 0-16H15v20z"/>
+  <path fill="#b3ef70" d="M18 28V17h8a5 5 0 1 1 0 10h-8z"/>
+</svg>

@@ -201,7 +201,7 @@ export default function App() {
         {mode !== 'home' && (
           <header className="topbar">
             <button className="mobile-brand" onClick={() => setMode('home')} aria-label="PipeScope home">
-              PIPESCOPE
+              <img className="pipe-mark" src="./pipe-mark.svg" alt="" />PIPESCOPE
             </button>
             <nav className="editorial-nav" aria-label="Main navigation">
               {modes.map((m) => (
